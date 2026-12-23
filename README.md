@@ -105,7 +105,7 @@ src/                         # shared modules
 icons/
 resources/
   preview/                   # README screenshots
-dev/                         # local preview server + chrome.* mock (not shipped)
+dev/                         # preview server, chrome.* mock, screenshot generator (not shipped)
 ```
 
 ---
@@ -126,6 +126,15 @@ Run the popup in a normal browser tab with a mock `chrome.*` API:
 node dev/serve.mjs
 # open http://localhost:5178  (add ?reset=1 to reseed test cookies)
 ```
+
+### Regenerate README screenshots
+
+```bash
+node dev/capture.mjs                # all screenshots in resources/preview/
+node dev/capture.mjs export import  # only some
+```
+
+Uses your installed Chrome or Edge in headless mode (no npm install; set `CHROME_PATH` to pick a browser). It seeds demo grok.com + x.ai cookies and saves every scene at 2x (760×1160).
 
 ---
 

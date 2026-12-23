@@ -11,6 +11,7 @@ All notable changes to VOK Cookies are documented in this file.
 ### Docs
 
 - README: Linked sign-in domains guide with a 4-step screenshot flow; all preview screenshots re-captured from v2.0.2
+- `node dev/capture.mjs` regenerates every README screenshot at 2x with headless Chrome/Edge (no dependencies)
 
 ---
 
