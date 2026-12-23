@@ -62,11 +62,15 @@ Linked domains fix this: their cookies travel with the site in **Export**, **Sav
 
 **Defaults** (used until you edit the list for that site):
 
-| Site | Linked domain |
+| Site | Linked domain(s) |
 |---|---|
-| `grok.com` | `x.ai` |
+| `grok.com` | `x.ai`, `spacexsi.com` |
+| `x.ai` | `spacexsi.com` |
+| `cursor.com` | `cursor.sh`, `spacexsi.com` |
 | `chatgpt.com` | `openai.com` |
 | `youtube.com` | `google.com` |
+
+`spacexsi.com` is the xAI/Cursor SSO identity provider (`accounts.spacexsi.com`). A domain includes its subdomains, so `spacexsi.com` also covers `accounts.spacexsi.com`, and `cursor.sh` covers `authenticate.cursor.sh`. A linked domain only adds cookies that exist in the browser, so you must be signed in there when you export.
 
 Add any other domain from **Tools → Linked sign-in domains** or **Edit** in the export sheet; the box suggests domains that already have cookies. A domain includes its subdomains.
 

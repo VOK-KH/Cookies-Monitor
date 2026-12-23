@@ -2,6 +2,14 @@
 
 All notable changes to VOK Cookies are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- More linked sign-in defaults: `grok.com` → x.ai + spacexsi.com, `x.ai` → spacexsi.com, `cursor.com` → cursor.sh + spacexsi.com (covers the xAI/Cursor SSO provider `accounts.spacexsi.com`)
+
+---
+
 ## [2.0.3] — 2026-12-23
 
 ### Added

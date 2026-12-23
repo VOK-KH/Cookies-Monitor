@@ -13,7 +13,11 @@ const KEYS = {
  * until the user edits the list for that site.
  */
 export const KNOWN_LINKED_DOMAINS = {
-  'grok.com': ['x.ai'],
+  // grok / xAI sign-in chain: grok.com → accounts.x.ai → accounts.spacexsi.com
+  'grok.com': ['x.ai', 'spacexsi.com'],
+  'x.ai': ['spacexsi.com'],
+  // Cursor SSO goes through accounts.spacexsi.com; web auth lives on cursor.sh
+  'cursor.com': ['cursor.sh', 'spacexsi.com'],
   'chatgpt.com': ['openai.com'],
   'youtube.com': ['google.com'],
 };
