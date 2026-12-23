@@ -2,6 +2,18 @@
 
 All notable changes to VOK Cookies are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Tall sheets (Export) no longer push their title out of the popup; sheets now scroll inside the 380×580 popup
+
+### Docs
+
+- README: Linked sign-in domains guide with a 4-step screenshot flow; all preview screenshots re-captured from v2.0.2
+
+---
+
 ## [2.0.2] — 2026-12-23
 
 ### Added

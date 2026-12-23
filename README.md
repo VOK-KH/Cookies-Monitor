@@ -37,14 +37,52 @@
 
 ---
 
+## Linked sign-in domains
+
+Some sites sign you in on a **different domain**. Grok is the common case: `grok.com` sends you to `accounts.x.ai`, so the login cookies live on `.x.ai`. If you only move `grok.com` cookies, the site opens but anything that checks your account (like connecting an app) asks you to sign in again.
+
+Linked domains fix this: their cookies travel with the site in **Export**, **Save profile**, **Switch** and **Import**.
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="resources/preview/linked-1-tools.jpg" alt="Step 1: Tools, Linked sign-in domains"/><br/><sub><b>1.</b> Tools → <b>Linked sign-in domains</b></sub></td>
+    <td align="center" width="25%"><img src="resources/preview/linked-2-domains.jpg" alt="Step 2: linked domains for grok.com"/><br/><sub><b>2.</b> Check or add domains (<code>x.ai</code> covers <code>accounts.x.ai</code>)</sub></td>
+    <td align="center" width="25%"><img src="resources/preview/linked-3-export.jpg" alt="Step 3: export includes linked cookies"/><br/><sub><b>3.</b> Export <b>This site</b> includes them</sub></td>
+    <td align="center" width="25%"><img src="resources/preview/linked-4-import.jpg" alt="Step 4: import to original domains"/><br/><sub><b>4.</b> Import puts each cookie back on its <b>original domain</b></sub></td>
+  </tr>
+</table>
+
+**Move a Grok login to another browser or profile**
+
+1. On **grok.com**, open VOK Cookies → **Export** (scope: *This site*). The line under the scope shows `x.ai` and how many linked cookies are included.
+2. Download the `.json` file.
+3. In the other browser, open VOK Cookies on any tab, drop the file onto the popup (or **Import**).
+4. Keep **Original domains** selected (picked automatically for multi-site files) and press **Import**.
+5. Reload grok.com — you are signed in on both `grok.com` and `x.ai`.
+
+**Defaults** (used until you edit the list for that site):
+
+| Site | Linked domain |
+|---|---|
+| `grok.com` | `x.ai` |
+| `chatgpt.com` | `openai.com` |
+| `youtube.com` | `google.com` |
+
+Add any other domain from **Tools → Linked sign-in domains** or **Edit** in the export sheet; the box suggests domains that already have cookies. A domain includes its subdomains.
+
+> **Note:** cookies are not always the whole login. If a site also keeps tokens in local storage, or ties cookies (e.g. `cf_clearance`) to the browser and IP, you may still need to sign in once.
+
+---
+
 ## Features (v2)
 
 | Area | What you get |
 |---|---|
 | **Cookies** | Search, filters (All / Session / Secure / Tracking), expand, edit, protect, delete |
 | **Security** | Live grade + report (HTTPS, Secure, HttpOnly, trackers, expired) |
-| **Profiles** | Save the current tab; one-tap switch (protected cookies stay) |
-| **Tools** | Export JSON / Netscape / Header / CSV · import with merge/replace · cleanup · protected list |
+| **Profiles** | Save the current tab (with linked domains); one-tap switch (protected cookies stay) |
+| **Linked domains** | Carry sign-in cookies from another domain (e.g. grok.com + x.ai) |
+| **Tools** | Export JSON / Netscape / Header / CSV · import to original domains or this site, merge/replace · cleanup · protected list |
 | **i18n** | English + Khmer |
 | **Badge** | Live cookie count on the toolbar icon |
 
@@ -67,6 +105,7 @@ src/                         # shared modules
 icons/
 resources/
   preview/                   # README screenshots
+dev/                         # local preview server + chrome.* mock (not shipped)
 ```
 
 ---
@@ -97,8 +136,8 @@ node dev/serve.mjs
 | `cookies` | Read / write cookies |
 | `activeTab` | Current tab URL |
 | `tabs` | Query / reload tabs |
-| `storage` | Profiles, protected names, language |
-| `<all_urls>` | Work on any site |
+| `storage` | Profiles, protected names, linked domains, language |
+| `<all_urls>` | Work on any site, and set cookies on linked / original domains |
 
 ---
 

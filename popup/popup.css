@@ -1396,9 +1396,16 @@ html[lang='km'] .tool-title {
   flex-direction: column;
   padding: 8px 16px 16px;
   gap: 12px;
-  max-height: 620px;
+  /* Never taller than the popup (380×580): scroll inside instead of clipping the title */
+  max-height: calc(100% - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 50;
   animation: vokSheet 0.24s ease-out;
+}
+
+.sheet > * {
+  flex-shrink: 0;
 }
 
 .sheet-handle {
