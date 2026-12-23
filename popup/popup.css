@@ -1239,6 +1239,28 @@ html[lang='km'] .tool-title {
   font-weight: 600;
 }
 
+.linked-line.warn {
+  border: 1px solid var(--warn);
+}
+
+.linked-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--warnbg);
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.linked-warn svg {
+  flex: none;
+  margin-top: 1px;
+}
+
 .chip-wrap {
   display: flex;
   flex-wrap: wrap;

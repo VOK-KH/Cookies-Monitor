@@ -4,6 +4,10 @@ All notable changes to VOK Cookies are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Export sheet warns when a site's linked sign-in domains contribute 0 cookies (e.g. a grok.com export with no x.ai session), so you catch an incomplete export before transferring
+
 ### Fixed
 
 - Tall sheets (Export) no longer push their title out of the popup; sheets now scroll inside the 380×580 popup
