@@ -2,6 +2,39 @@
 
 All notable changes to VOK Cookies are documented in this file.
 
+## [2.0.1] — 2026-12-23
+
+### Added
+
+- **Import to original domains**: cookies from a file are set back on the domain they were exported from (e.g. `.github.com`, `.google.com`), so one export can restore many sites at once
+  - Picked automatically when the file holds cookies for other sites; switch to **This site** to force everything onto the current tab
+  - Import sheet lists the target sites; **Replace** clears unprotected cookies on those sites first
+  - Protected cookies are never overwritten on any site
+- Dev preview: `node dev/serve.mjs` runs the popup in a normal browser tab with a mock `chrome.*` API (not included in the release zip)
+
+### Fixed
+
+- Delete, Clear, cleanup and Replace now remove cookies scoped to a sub-path or parent domain (they were silently left behind)
+- Cookies that share a name (e.g. on `.example.com` and `www.example.com`) are handled separately: expand, edit, protect and delete each act on the right one
+- Editing a domain cookie no longer creates a duplicate host-only copy; changing the path moves the cookie instead of copying it
+- Edit sheet validates path and expiry instead of saving `NaN` or negative dates
+- Secure cookies can be set from HTTP pages, and `SameSite=None` cookies are forced Secure so Chrome accepts them
+- Switching to a profile or importing no longer brings back expired cookies as session cookies
+- Replace import no longer overwrites protected cookies
+- Netscape export keeps host-only cookies host-only and marks HttpOnly cookies with `#HttpOnly_`; Netscape import reads `#HttpOnly_` lines (previously skipped as comments)
+- JSON import accepts `SameSite` spellings from other tools (`None`, `Lax`, `Strict`) and `hostOnly: false`, and skips entries with no name
+- The "Active" profile badge only shows on the profile's own site
+- Profile switch reports cookies that failed to apply
+- Downloads no longer risk being cancelled by revoking the file URL too early
+
+### Polish
+
+- `Esc` closes any open sheet; `Enter` saves a new profile name
+- Protected count on the Tools tab is translated and counts only cookies on this site
+- Toolbar badge updates are batched when a site changes many cookies at once, and the badge is cleared on all non-web pages
+
+---
+
 ## [2.0.0] — 2026-10-24
 
 ### Brand & architecture

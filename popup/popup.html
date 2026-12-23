@@ -25,7 +25,7 @@
       </div>
       <div class="header-info">
         <div class="app-title">VOK Cookies</div>
-        <div class="app-version" data-i18n="version">v2.0.0</div>
+        <div class="app-version" data-i18n="version">v2.0.1</div>
       </div>
       <div class="lang-switcher" role="group" aria-label="Language">
         <button type="button" class="lang-btn active" data-lang="en">EN</button>
@@ -158,12 +158,19 @@
       <section class="tab-panel" id="tab-profiles">
         <div class="panel-head">
           <div class="panel-title" data-i18n="profilesTitle">Profiles</div>
-          <div class="panel-sub" data-i18n="profilesSubtitle">Save a login, then switch accounts in one tap.</div>
         </div>
         <div class="profile-list vokscroll" id="profileList"></div>
         <div class="empty-state hidden" id="profilesEmpty">
+          <span class="empty-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </span>
           <p data-i18n="noProfilesYet">No profiles yet</p>
-          <span data-i18n="noProfilesDesc">Save your current cookies as a reusable profile</span>
         </div>
         <div class="profile-footer">
           <button type="button" class="btn-block" id="openSaveProfileBtn">
@@ -174,7 +181,6 @@
             </svg>
             <span data-i18n="saveAsProfile">Save current tab as profile</span>
           </button>
-          <div class="hint" data-i18n="switchHint">Switching replaces this site's cookies.</div>
         </div>
       </section>
 
@@ -182,11 +188,10 @@
       <section class="tab-panel" id="tab-tools">
         <div class="panel-head">
           <div class="panel-title" data-i18n="toolsTitle">Tools</div>
-          <div class="panel-sub" data-i18n="toolsSubtitle">Move, clean and protect cookies.</div>
         </div>
         <div class="tools-body vokscroll">
-          <div class="tool-card tool-card-transfer">
-            <button type="button" class="tool-row" id="toolsExportBtn">
+          <div class="tool-grid">
+            <button type="button" class="tool-tile" id="toolsExportBtn">
               <span class="tool-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -195,17 +200,9 @@
                   <path d="M12 15V3"></path>
                 </svg>
               </span>
-              <span class="tool-text">
-                <span class="tool-title" data-i18n="export">Export</span>
-                <span class="tool-desc" data-i18n="exportDesc">JSON, Netscape, header string or CSV</span>
-              </span>
-              <svg style="color:var(--muted)" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"
-                aria-hidden="true">
-                <path d="m9 18 6-6-6-6"></path>
-              </svg>
+              <span class="tool-title" data-i18n="export">Export</span>
             </button>
-            <label class="tool-row tool-file">
+            <label class="tool-tile tool-file">
               <span class="tool-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -214,15 +211,7 @@
                   <path d="M12 3v12"></path>
                 </svg>
               </span>
-              <span class="tool-text">
-                <span class="tool-title" data-i18n="import">Import</span>
-                <span class="tool-desc" data-i18n="importDesc">Drag a file onto this popup, or browse</span>
-              </span>
-              <svg style="color:var(--muted)" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"
-                aria-hidden="true">
-                <path d="m9 18 6-6-6-6"></path>
-              </svg>
+              <span class="tool-title" data-i18n="import">Import</span>
               <input type="file" id="importFileTools" accept=".json,.txt,application/json,text/plain" />
             </label>
           </div>
@@ -231,10 +220,22 @@
             <div class="section-label" data-i18n="cleanup">Cleanup</div>
             <div class="tool-card">
               <button type="button" class="tool-row compact" id="cleanExpiredBtn">
+                <svg class="row-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <path d="M12 6v6l4 2"></path>
+                </svg>
                 <span class="tool-text"><span class="tool-title" data-i18n="deleteExpired">Delete expired</span></span>
                 <span class="tool-meta" id="expiredMeta">0</span>
               </button>
               <button type="button" class="tool-row compact" id="cleanTrackersBtn">
+                <svg class="row-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                  <path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+                  <path d="m2 2 20 20"></path>
+                </svg>
                 <span class="tool-text"><span class="tool-title" data-i18n="deleteTrackers">Delete tracking
                     cookies</span></span>
                 <span class="tool-meta" id="trackerMeta">0</span>

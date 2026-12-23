@@ -26,7 +26,8 @@ export function downloadText(filename, text, mime) {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  // Revoking synchronously can cancel the download before it starts.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function domainInitial(domain) {

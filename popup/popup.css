@@ -971,6 +971,17 @@ textarea::placeholder {
   font-size: 12px;
 }
 
+.empty-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--accentbg);
+  color: var(--accenttext);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Profiles */
 .panel-head {
   padding: 10px 16px 8px;
@@ -1125,11 +1136,10 @@ textarea::placeholder {
 
 .tool-row.danger-text {
   color: var(--danger);
-  min-height: 52px;
 }
 
 .tool-row.compact {
-  min-height: 52px;
+  min-height: 48px;
 }
 
 .tool-icon {
@@ -1166,31 +1176,56 @@ textarea::placeholder {
   color: var(--muted);
 }
 
-/* Export / Import card only — room for Khmer stacked marks */
-html[lang='km'] .tool-card-transfer .tool-row {
-  min-height: 72px;
-  padding: 14px;
-  align-items: flex-start;
+/* Export / Import tiles */
+.tool-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
-html[lang='km'] .tool-card-transfer .tool-icon {
-  margin-top: 2px;
+.tool-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background 0.15s ease;
 }
 
-html[lang='km'] .tool-card-transfer .tool-title,
-html[lang='km'] .tool-card-transfer .tool-desc {
+.tool-tile:hover,
+.tool-row:hover {
+  background: var(--surface2);
+}
+
+html[lang='km'] .tool-title {
   line-height: 1.55;
-  overflow: visible;
 }
 
-html[lang='km'] .tool-card-transfer .tool-desc {
-  margin-top: 2px;
+.row-icon {
+  flex: none;
+  color: var(--muted);
 }
 
 .tool-meta {
+  min-width: 22px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--chip);
   font-size: 12px;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--text2);
+  text-align: center;
   flex: none;
+  box-sizing: border-box;
 }
 
 .section-label {
@@ -1212,7 +1247,7 @@ html[lang='km'] .tool-card-transfer .tool-desc {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 60px;
+  min-height: 56px;
   padding: 0 14px;
   background: var(--surface);
   border-radius: 16px;
@@ -2304,6 +2339,14 @@ html[lang='km'] .tool-card-transfer .tool-desc {
   font-size: 14px;
   flex: none;
   overflow: hidden;
+}
+
+.import-target-domains {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .import-target-avatar img {

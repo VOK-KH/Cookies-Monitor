@@ -12,8 +12,9 @@ import {
   expLabel,
   expLong,
   relativeTime,
+  cookieKey,
 } from '../src/utils.js';
-import { annotateTracking, isTrackingCookie } from '../src/trackers.js';
+import { annotateTracking } from '../src/trackers.js';
 import { computeSecurityScore, buildSecurityRows } from '../src/security.js';
 import {
   EXPORT_FORMATS,
@@ -27,6 +28,7 @@ import {
   setProfiles,
   getProtectedNames,
   setProtectedNames,
+  getProtectedMap,
   getLang as loadLang,
   setLang as saveLang,
   getActiveProfileId,
@@ -35,9 +37,13 @@ import {
 import {
   getTabCookies,
   setCookieOnUrl,
-  removeCookieOnUrl,
+  removeCookie,
   applyCookies,
   removeCookies,
+  domainMatches,
+  importDomains,
+  hasForeignDomains,
+  getDomainCookies,
 } from '../src/cookies-api.js';
 
 /* ── State ──────────────────────────────── */
@@ -57,9 +63,10 @@ const state = {
   optExpired: false,
   backup: true,
   importMode: 'merge',
+  importTarget: 'site', // site | own (each cookie's exported domain)
   importPayload: null,
   clearMode: 'all', // all | one
-  targetName: null,
+  targetKey: null,
   editCookie: null,
   drag: null, // valid | invalid | null
   dropErrorName: '',
@@ -110,9 +117,13 @@ async function refreshCookies() {
   const raw = await getTabCookies(currentUrl);
   state.cookies = annotateTracking(raw).map((c) => ({
     ...c,
+    key: cookieKey(c),
     protected: state.protected.has(c.name),
-    tracking: isTrackingCookie(c),
   }));
+  // Drop the expanded row if that cookie no longer exists.
+  if (state.expandedKey && !state.cookies.some((c) => c.key === state.expandedKey)) {
+    state.expandedKey = null;
+  }
 }
 
 /* ── Favicon ────────────────────────────── */
@@ -237,7 +248,7 @@ function bindGlobal() {
   document.getElementById('openProtectedBtn').addEventListener('click', () => openModal('protected'));
   const openClearAll = () => {
     state.clearMode = 'all';
-    state.targetName = null;
+    state.targetKey = null;
     openModal('clear');
   };
   document.getElementById('clearAllBtn')?.addEventListener('click', openClearAll);
@@ -249,6 +260,18 @@ function bindGlobal() {
   document.getElementById('importFileQuick').addEventListener('change', onPickFile);
   document.getElementById('importFileTools').addEventListener('change', onPickFile);
   document.getElementById('scrim').addEventListener('click', closeModal);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.modal) {
+      e.preventDefault();
+      closeModal();
+      return;
+    }
+    if (e.key === 'Enter' && e.target?.id === 'profileNameInput') {
+      e.preventDefault();
+      confirmSaveProfile();
+    }
+  });
 
   setupDragDrop();
 }
@@ -364,6 +387,12 @@ function readImportFile(file) {
       size: file.size,
     };
     state.importMode = 'merge';
+    // Auto: if the file holds cookies for other sites, put each one back on
+    // the domain it was exported from instead of forcing it onto this tab.
+    state.importTarget =
+      parsed.kind === 'cookies' && hasForeignDomains(parsed.cookies, currentDomain)
+        ? 'own'
+        : 'site';
     openModal('import');
   };
   reader.onerror = () => showToast(t('invalidFile', { s: 'read error' }), 'error');
@@ -441,13 +470,13 @@ function renderCookiesOnly() {
   list.querySelectorAll('[data-act]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      onCookieAction(btn.dataset.act, btn.dataset.name, btn);
+      onCookieAction(btn.dataset.act, btn.dataset.key, btn);
     });
   });
 }
 
 function cookieRowHTML(c) {
-  const key = c.name;
+  const key = c.key;
   const open = state.expandedKey === key;
   const expired = isExpiredCookie(c);
   const preview =
@@ -483,22 +512,22 @@ function cookieRowHTML(c) {
       </div>
       <div class="value-box">${escHtml(c.value || '(empty)')}</div>
       <div class="detail-actions">
-        <button type="button" class="detail-act copy-btn" data-act="copy" data-name="${escAttr(c.name)}">
+        <button type="button" class="detail-act copy-btn" data-act="copy" data-key="${escAttr(key)}">
           <span class="copy-btn-icon" aria-hidden="true">
             <svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>
             <svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
           </span>
           ${t('copy')}
         </button>
-        <button type="button" class="detail-act" data-act="edit" data-name="${escAttr(c.name)}">
+        <button type="button" class="detail-act" data-act="edit" data-key="${escAttr(key)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           ${t('edit')}
         </button>
-        <button type="button" class="detail-act" data-act="protect" data-name="${escAttr(c.name)}">
+        <button type="button" class="detail-act" data-act="protect" data-key="${escAttr(key)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>
           ${c.protected ? t('unprotect') : t('protect')}
         </button>
-        <button type="button" class="detail-act danger" data-act="delete" data-name="${escAttr(c.name)}">
+        <button type="button" class="detail-act danger" data-act="delete" data-key="${escAttr(key)}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
           ${t('delete')}
         </button>
@@ -509,9 +538,10 @@ function cookieRowHTML(c) {
   </div>`;
 }
 
-async function onCookieAction(act, name, btn) {
-  const cookie = state.cookies.find((c) => c.name === name);
-  if (!cookie && act !== 'delete') return;
+async function onCookieAction(act, key, btn) {
+  const cookie = state.cookies.find((c) => c.key === key);
+  if (!cookie) return;
+  const name = cookie.name;
 
   if (act === 'copy') {
     await copyText(cookie.name + '=' + cookie.value, t('copiedName', { name: cookie.name }), btn);
@@ -537,7 +567,7 @@ async function onCookieAction(act, name, btn) {
   }
   if (act === 'delete') {
     state.clearMode = 'one';
-    state.targetName = name;
+    state.targetKey = key;
     openModal('clear');
   }
 }
@@ -596,8 +626,9 @@ function updateSiteCard(stats) {
 function updateToolsMeta(stats) {
   document.getElementById('expiredMeta').textContent = String(stats.expiredN);
   document.getElementById('trackerMeta').textContent = String(stats.trackN);
-  document.getElementById('protectedMeta').textContent =
-    state.protected.size + ' protected';
+  document.getElementById('protectedMeta').textContent = t('protectedCount', {
+    count: state.cookies.filter((c) => c.protected).length,
+  });
 }
 
 function renderProfiles() {
@@ -616,7 +647,8 @@ function renderProfiles() {
   list.innerHTML = keys
     .map((id, i) => {
       const p = state.profiles[id];
-      const active = state.activeProfileId === id;
+      const active =
+        state.activeProfileId === id && (!p.domain || p.domain === currentDomain);
       const count = active ? state.cookies.length : (p.cookies || []).length;
       const sub = `${escHtml(p.domain || currentDomain)} · ${plural(count, t('cookie'), t('cookies'))} · ${active ? t('live') : relativeTime(p.savedAt)}`;
       return `
@@ -810,7 +842,7 @@ function securitySheetHTML(stats) {
 }
 
 function clearSheetHTML() {
-  const target = state.cookies.find((c) => c.name === state.targetName);
+  const target = state.cookies.find((c) => c.key === state.targetKey);
   const clearAll = state.clearMode === 'all';
   const delAll = state.cookies.filter((c) => !c.protected);
   const sessionN = delAll.filter((c) => isSessionCookie(c)).length;
@@ -913,7 +945,33 @@ function importSheetHTML() {
       </span>
     </div>`;
 
-  const targetCard = `
+  const incomingAll = (payload.cookies || []).filter((c) => !isExpiredCookie(c));
+  const domains = importDomains(incomingAll);
+  const ownMode = state.importTarget === 'own';
+  const shown = domains.slice(0, 3).join(', ');
+  const more = domains.length > 3 ? ' ' + t('andMore', { count: domains.length - 3 }) : '';
+
+  const targetSeg = `
+    <div>
+      <div class="field-label">${t('importTargetLabel')}</div>
+      <div class="seg" role="radiogroup" aria-label="${escAttr(t('importTargetLabel'))}">
+        <button type="button" class="seg-btn${ownMode ? ' active' : ''}" data-target="own" role="radio" aria-checked="${ownMode}">${t('importTargetOwn')}</button>
+        <button type="button" class="seg-btn${!ownMode ? ' active' : ''}" data-target="site" role="radio" aria-checked="${!ownMode}">${t('thisSite')}</button>
+      </div>
+    </div>`;
+
+  const targetCard = ownMode
+    ? `
+    <div class="import-target">
+      <div class="import-target-avatar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20"></path><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:14px;font-weight:600">${escHtml(plural(domains.length, t('site'), t('sites')))}</div>
+        <div class="import-target-domains" title="${escAttr(domains.join(', '))}">${escHtml((shown || currentDomain) + more)}</div>
+      </div>
+    </div>`
+    : `
     <div class="import-target">
       <div class="import-target-avatar">${avatar}</div>
       <div style="flex:1;min-width:0">
@@ -934,7 +992,7 @@ function importSheetHTML() {
       <button type="button" class="mode-btn${state.importMode === 'replace' ? ' active' : ''}" data-mode="replace">
         <span style="flex:1;min-width:0">
           <span style="display:block;font-size:14px;font-weight:600">${t('replace')}</span>
-          <span style="display:block;font-size:12px;color:var(--text2)">${t('replaceDesc')}</span>
+          <span style="display:block;font-size:12px;color:var(--text2)">${t(ownMode ? 'replaceDescOwn' : 'replaceDesc')}</span>
         </span>
         <span class="mode-dot">${state.importMode === 'replace' ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>' : ''}</span>
       </button>
@@ -978,6 +1036,7 @@ function importSheetHTML() {
       <div class="import-stat"><div class="import-stat-value">${toAdd.length}</div><div class="import-stat-label">${t('willImport')}</div></div>
       <div class="import-stat warn"><div class="import-stat-value">${expiredN}</div><div class="import-stat-label">${t('expiredSkipped')}</div></div>
     </div>
+    ${targetSeg}
     ${targetCard}
     ${modeRadios}
     ${actions}
@@ -1080,6 +1139,12 @@ function bindSheetEvents() {
       if (o === 'http') state.optHttpOnly = !state.optHttpOnly;
       if (o === 'expired') state.optExpired = !state.optExpired;
       if (o === 'backup') state.backup = !state.backup;
+      render();
+    });
+  });
+  host.querySelectorAll('[data-target]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.importTarget = b.dataset.target === 'own' ? 'own' : 'site';
       render();
     });
   });
@@ -1229,10 +1294,17 @@ async function confirmClear() {
     return;
   }
 
-  const name = state.targetName;
+  const target = state.cookies.find((c) => c.key === state.targetKey);
+  if (!target) {
+    closeModal();
+    return;
+  }
+  const name = target.name;
   try {
-    await removeCookieOnUrl(currentUrl, name);
-    if (state.protected.has(name)) {
+    await removeCookie(target, currentUrl);
+    // Only drop protection if no other cookie with this name is left.
+    await refreshCookies();
+    if (state.protected.has(name) && !state.cookies.some((c) => c.name === name)) {
       state.protected.delete(name);
       await setProtectedNames(currentDomain, state.protected);
     }
@@ -1274,31 +1346,26 @@ async function confirmImport() {
   }
 
   const incoming = (payload.cookies || []).filter((c) => !isExpiredCookie(c));
+  if (state.importTarget === 'own') {
+    await importToOwnDomains(incoming);
+    return;
+  }
+
   if (state.importMode === 'replace') {
     const unprotected = state.cookies.filter((c) => !c.protected);
     await removeCookies(currentUrl, unprotected);
+  } else {
+    // Merge: drop existing cookies that the import overwrites by name, so a
+    // host-only and a domain cookie with the same name don't both survive.
+    const incomingNames = new Set(incoming.map((c) => c.name));
+    const overwritten = state.cookies.filter(
+      (c) => !c.protected && incomingNames.has(c.name),
+    );
+    await removeCookies(currentUrl, overwritten);
   }
 
-  const skip = new Set(
-    state.importMode === 'merge'
-      ? [...state.protected]
-      : [],
-  );
-  // When merging, overwrite matching names except protected
-  if (state.importMode === 'merge') {
-    for (const c of incoming) {
-      if (state.protected.has(c.name)) continue;
-      const existing = state.cookies.find((x) => x.name === c.name);
-      if (existing) {
-        try {
-          await removeCookieOnUrl(currentUrl, c.name);
-        } catch {
-          /* ignore */
-        }
-      }
-    }
-  }
-
+  // Protected cookies are never overwritten, in either mode.
+  const skip = new Set(state.protected);
   const { applied, failed } = await applyCookies(currentUrl, incoming, { skipNames: skip });
   await refreshCookies();
   closeModal();
@@ -1309,6 +1376,48 @@ async function confirmImport() {
     failed > 0 ? 'error' : 'success',
   );
   if (currentTab?.id) chrome.tabs.reload(currentTab.id);
+}
+
+/** Import each cookie onto the domain it was exported from. */
+async function importToOwnDomains(incoming) {
+  // Protection is stored per site host; a cookie is protected when a site it
+  // belongs to has protected that name.
+  const protectedMap = await getProtectedMap();
+  const isProtected = (c) =>
+    Object.entries(protectedMap).some(
+      ([host, names]) =>
+        (names || []).includes(c.name) &&
+        (c.domain ? domainMatches(host, c.domain) : host === currentDomain),
+    );
+
+  if (state.importMode === 'replace') {
+    for (const domain of importDomains(incoming)) {
+      const existing = await getDomainCookies(domain);
+      await removeCookies(currentUrl, existing.filter((c) => !isProtected(c)));
+    }
+    if (incoming.some((c) => !c.domain)) {
+      await removeCookies(currentUrl, state.cookies.filter((c) => !c.protected));
+    }
+  }
+
+  const { applied, failed } = await applyCookies(currentUrl, incoming, {
+    ownDomain: true,
+    isProtected,
+  });
+  const siteCount = importDomains(incoming).length || 1;
+  const touchesTab = incoming.some((c) => !c.domain || domainMatches(currentDomain, c.domain));
+
+  await refreshCookies();
+  closeModal();
+  state.tab = 'cookies';
+  render();
+  showToast(
+    failed > 0
+      ? t('appliedFailed', { applied, failed })
+      : t('cookiesImportedSites', { values: [applied, siteCount] }),
+    failed > 0 ? 'error' : 'success',
+  );
+  if (touchesTab && currentTab?.id) chrome.tabs.reload(currentTab.id);
 }
 
 async function confirmSaveProfile() {
@@ -1328,7 +1437,7 @@ async function confirmSaveProfile() {
     name,
     domain: currentDomain,
     savedAt: new Date().toISOString(),
-    cookies: JSON.parse(JSON.stringify(state.cookies)),
+    cookies: state.cookies.map(({ key, protected: _p, tracking, ...c }) => ({ ...c })),
   };
   await setProfiles(state.profiles);
   state.activeProfileId = id;
@@ -1344,25 +1453,39 @@ async function confirmEdit() {
   if (!c) return;
   const value = document.getElementById('editValue')?.value ?? '';
   const path = document.getElementById('editPath')?.value.trim() || '/';
-  const expDays = document.getElementById('editExpiry')?.value;
+  const expDays = (document.getElementById('editExpiry')?.value ?? '').trim();
   const secure = document.getElementById('editSecure')?.checked;
   const httpOnly = document.getElementById('editHttpOnly')?.checked;
+
+  if (!path.startsWith('/')) {
+    showToast(t('invalidPath'), 'error');
+    return;
+  }
+  const days = expDays === '' ? null : Number(expDays);
+  if (days !== null && (!Number.isFinite(days) || days < 0)) {
+    showToast(t('invalidExpiry'), 'error');
+    return;
+  }
 
   const cookieData = {
     name: c.name,
     value,
+    domain: c.domain,
     path,
     secure,
     httpOnly,
     sameSite: c.sameSite,
   };
-  if (expDays !== '') {
-    cookieData.expirationDate =
-      Math.floor(Date.now() / 1000) + parseInt(expDays, 10) * 86400;
+  if (days !== null) {
+    cookieData.expirationDate = Math.floor(Date.now() / 1000) + Math.round(days * 86400);
   }
 
   try {
     await setCookieOnUrl(currentUrl, cookieData);
+    // Changing the path creates a new cookie; remove the original one.
+    if (path !== (c.path || '/')) {
+      await removeCookie(c, currentUrl).catch(() => {});
+    }
     await refreshCookies();
     closeModal();
     render();
@@ -1379,7 +1502,7 @@ async function switchProfile(id) {
   // Clear current unprotected cookies, then apply profile
   const unprotected = state.cookies.filter((c) => !c.protected);
   await removeCookies(currentUrl, unprotected);
-  await applyCookies(currentUrl, profile.cookies || [], {
+  const { applied, failed } = await applyCookies(currentUrl, profile.cookies || [], {
     skipNames: state.protected,
   });
   state.activeProfileId = id;
@@ -1387,7 +1510,11 @@ async function switchProfile(id) {
   await refreshCookies();
   state.tab = 'cookies';
   render();
-  showToast(t('profileApplied', { name: profile.name }), 'success');
+  if (failed > 0) {
+    showToast(t('appliedFailed', { applied, failed }), 'error');
+  } else {
+    showToast(t('profileApplied', { name: profile.name }), 'success');
+  }
   if (currentTab?.id) chrome.tabs.reload(currentTab.id);
 }
 

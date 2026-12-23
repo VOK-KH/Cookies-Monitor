@@ -16,15 +16,21 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   }
 });
 
-chrome.cookies.onChanged.addListener(async () => {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab) await updateBadge(tab.id);
+// Sites can change dozens of cookies at once; coalesce into one badge update.
+let cookieChangeTimer = null;
+chrome.cookies.onChanged.addListener(() => {
+  clearTimeout(cookieChangeTimer);
+  cookieChangeTimer = setTimeout(async () => {
+    // "currentWindow" is not meaningful in a service worker; use the focused window.
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (tab) await updateBadge(tab.id);
+  }, 250);
 });
 
 async function updateBadge(tabId) {
   try {
     const tab = await chrome.tabs.get(tabId);
-    if (!tab.url || tab.url.startsWith('chrome://') || tab.url.startsWith('edge://') || tab.url.startsWith('about:')) {
+    if (!tab.url || !/^https?:/i.test(tab.url)) {
       chrome.action.setBadgeText({ text: '', tabId });
       return;
     }
