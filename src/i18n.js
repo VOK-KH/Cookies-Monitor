@@ -4,7 +4,7 @@ const translations = {
   en: {
     loading: 'Loading…',
     refreshCookies: 'Refresh cookies',
-    version: 'v2.0.1',
+    version: 'v2.0.2',
     navCookies: 'Cookies',
     navProfiles: 'Profiles',
     navTools: 'Tools',
@@ -153,7 +153,7 @@ const translations = {
   km: {
     loading: 'កំពុងផ្ទុក…',
     refreshCookies: 'ធ្វើឱ្យខូគីស្រស់',
-    version: 'v2.0.1',
+    version: 'v2.0.2',
     navCookies: 'ខូគី',
     navProfiles: 'ប្រវត្តិរូប',
     navTools: 'ឧបករណ៍',

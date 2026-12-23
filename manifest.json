@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VOK Cookies",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Manage, profile, export, and protect cookies — security insights and multi-format transfer.",
   "permissions": ["cookies", "activeTab", "storage", "tabs"],
   "host_permissions": ["<all_urls>"],
