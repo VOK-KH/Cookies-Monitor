@@ -2,6 +2,18 @@
 
 All notable changes to VOK Cookies are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Linked sign-in domains**: sites that log you in on another domain (e.g. grok.com signs in on `accounts.x.ai`) now carry those cookies too
+  - Export (This site) and Save profile include cookies from linked domains and their subdomains
+  - Switching a profile restores linked-domain cookies on their own domain
+  - Known defaults: grok.com → x.ai, chatgpt.com → openai.com, youtube.com → google.com
+  - Manage per site from Tools → Linked sign-in domains, or Edit in the export sheet (suggests domains that have cookies)
+
+---
+
 ## [2.0.1] — 2026-12-23
 
 ### Added

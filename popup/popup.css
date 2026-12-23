@@ -1210,6 +1210,81 @@ html[lang='km'] .tool-title {
   line-height: 1.55;
 }
 
+.linked-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text2);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.linked-line-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.linked-line-edit {
+  color: var(--accenttext);
+  font-weight: 600;
+}
+
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.domain-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  background: var(--surface2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.domain-chip-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.domain-chip-x {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chip);
+  color: var(--text2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.linked-add {
+  display: flex;
+  gap: 8px;
+}
+
+.linked-add .form-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .row-icon {
   flex: none;
   color: var(--muted);

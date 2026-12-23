@@ -113,6 +113,52 @@ export function hasForeignDomains(list, host) {
   );
 }
 
+/** Clean a typed domain ("https://Accounts.X.ai/path" → "accounts.x.ai"), or '' if invalid. */
+export function normalizeDomainInput(text) {
+  let d = String(text || '').trim().toLowerCase();
+  d = d.replace(/^[a-z]+:\/\//, '').split(/[/?#:]/)[0].replace(/^\.+/, '').replace(/^www\./, '');
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) ? d : '';
+}
+
+/** Cookies on a domain and all its subdomains (e.g. x.ai → .x.ai, accounts.x.ai). */
+export async function getCookiesUnder(domain) {
+  try {
+    return await chrome.cookies.getAll({ domain: bareDomain(domain) });
+  } catch {
+    return [];
+  }
+}
+
+/** Cookies for linked domains, without duplicates of `exclude` (by name|domain|path). */
+export async function getLinkedCookies(domains, exclude = []) {
+  const seen = new Set(exclude.map((c) => `${c.name}|${c.domain}|${c.path}`));
+  const out = [];
+  for (const d of domains) {
+    for (const c of await getCookiesUnder(d)) {
+      const k = `${c.name}|${c.domain}|${c.path}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(c);
+    }
+  }
+  return out;
+}
+
+/** Every domain that has cookies in the browser, for suggestions. */
+export async function getAllCookieDomains() {
+  try {
+    const all = await chrome.cookies.getAll({});
+    const counts = new Map();
+    all.forEach((c) => {
+      const d = bareDomain(c.domain).toLowerCase();
+      counts.set(d, (counts.get(d) || 0) + 1);
+    });
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([d]) => d);
+  } catch {
+    return [];
+  }
+}
+
 /** All cookies stored for exactly this domain (host-only or `.domain`). */
 export async function getDomainCookies(domain) {
   const bare = bareDomain(domain).toLowerCase();

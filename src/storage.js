@@ -5,7 +5,22 @@ const KEYS = {
   protected: 'protectedCookies',
   lang: 'lang',
   activeProfile: 'activeProfileId',
+  linked: 'linkedDomains',
 };
+
+/**
+ * Sites that sign in on another domain. Used as the default linked domains
+ * until the user edits the list for that site.
+ */
+export const KNOWN_LINKED_DOMAINS = {
+  'grok.com': ['x.ai'],
+  'chatgpt.com': ['openai.com'],
+  'youtube.com': ['google.com'],
+};
+
+function siteKey(host) {
+  return String(host || '').toLowerCase().replace(/^www\./, '');
+}
 
 export async function getProfiles() {
   const { profiles } = await chrome.storage.local.get(KEYS.profiles);
@@ -52,4 +67,23 @@ export async function getActiveProfileId() {
 
 export async function setActiveProfileId(id) {
   await chrome.storage.local.set({ [KEYS.activeProfile]: id || null });
+}
+
+/** Linked sign-in domains for a site: saved list, else the known default. */
+export async function getLinkedDomains(host) {
+  const key = siteKey(host);
+  const { linkedDomains } = await chrome.storage.local.get(KEYS.linked);
+  const saved = linkedDomains && linkedDomains[key];
+  if (Array.isArray(saved)) return saved;
+  const known = Object.entries(KNOWN_LINKED_DOMAINS).find(
+    ([site]) => key === site || key.endsWith('.' + site),
+  );
+  return known ? [...known[1]] : [];
+}
+
+export async function setLinkedDomains(host, list) {
+  const { linkedDomains } = await chrome.storage.local.get(KEYS.linked);
+  const map = linkedDomains || {};
+  map[siteKey(host)] = [...new Set(list)];
+  await chrome.storage.local.set({ [KEYS.linked]: map });
 }

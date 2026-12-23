@@ -33,6 +33,8 @@ import {
   setLang as saveLang,
   getActiveProfileId,
   setActiveProfileId,
+  getLinkedDomains,
+  setLinkedDomains,
 } from '../src/storage.js';
 import {
   getTabCookies,
@@ -44,6 +46,9 @@ import {
   importDomains,
   hasForeignDomains,
   getDomainCookies,
+  getLinkedCookies,
+  getAllCookieDomains,
+  normalizeDomainInput,
 } from '../src/cookies-api.js';
 
 /* ── State ──────────────────────────────── */
@@ -53,10 +58,13 @@ const state = {
   query: '',
   expandedKey: null,
   cookies: [],
+  linkedDomains: [], // other domains this site signs in on (e.g. grok.com → x.ai)
+  linkedCookies: [],
+  allDomains: null, // suggestions for the linked-domain input, loaded lazily
   profiles: {},
   protected: new Set(),
   activeProfileId: null,
-  modal: null, // export | clear | import | security | protected | edit | saveProfile
+  modal: null, // export | clear | import | security | protected | edit | saveProfile | linked
   exportFormat: 'json',
   exportScope: 'site',
   optHttpOnly: true,
@@ -101,6 +109,7 @@ async function init() {
     state.profiles = await getProfiles();
     state.protected = await getProtectedNames(currentDomain);
     state.activeProfileId = await getActiveProfileId();
+    state.linkedDomains = await getLinkedDomains(currentDomain);
 
     document.getElementById('currentDomain').textContent = currentDomain;
     setSiteFavicon(tab);
@@ -120,6 +129,8 @@ async function refreshCookies() {
     key: cookieKey(c),
     protected: state.protected.has(c.name),
   }));
+  const linkedRaw = await getLinkedCookies(state.linkedDomains, raw);
+  state.linkedCookies = annotateTracking(linkedRaw).map((c) => ({ ...c, key: cookieKey(c) }));
   // Drop the expanded row if that cookie no longer exists.
   if (state.expandedKey && !state.cookies.some((c) => c.key === state.expandedKey)) {
     state.expandedKey = null;
@@ -246,6 +257,7 @@ function bindGlobal() {
   document.getElementById('scorePill').addEventListener('click', () => openModal('security'));
   document.getElementById('openSaveProfileBtn').addEventListener('click', () => openModal('saveProfile'));
   document.getElementById('openProtectedBtn').addEventListener('click', () => openModal('protected'));
+  document.getElementById('openLinkedBtn')?.addEventListener('click', () => openModal('linked'));
   const openClearAll = () => {
     state.clearMode = 'all';
     state.targetKey = null;
@@ -270,6 +282,10 @@ function bindGlobal() {
     if (e.key === 'Enter' && e.target?.id === 'profileNameInput') {
       e.preventDefault();
       confirmSaveProfile();
+    }
+    if (e.key === 'Enter' && e.target?.id === 'linkedInput') {
+      e.preventDefault();
+      addLinkedDomain();
     }
   });
 
@@ -624,6 +640,8 @@ function updateSiteCard(stats) {
 }
 
 function updateToolsMeta(stats) {
+  const linkedMeta = document.getElementById('linkedMeta');
+  if (linkedMeta) linkedMeta.textContent = String(state.linkedDomains.length);
   document.getElementById('expiredMeta').textContent = String(stats.expiredN);
   document.getElementById('trackerMeta').textContent = String(stats.trackN);
   document.getElementById('protectedMeta').textContent = t('protectedCount', {
@@ -715,6 +733,7 @@ function renderSheet(stats) {
   else if (m === 'protected') host.innerHTML = protectedSheetHTML();
   else if (m === 'saveProfile') host.innerHTML = saveProfileSheetHTML();
   else if (m === 'edit') host.innerHTML = editSheetHTML();
+  else if (m === 'linked') host.innerHTML = linkedSheetHTML();
   else host.innerHTML = '';
 
   bindSheetEvents();
@@ -773,6 +792,7 @@ function exportSheetHTML() {
         <button type="button" class="seg-btn${state.exportScope === 'site' ? ' active' : ''}" data-scope="site">${t('thisSite')}</button>
         <button type="button" class="seg-btn${state.exportScope === 'all' ? ' active' : ''}" data-scope="all">${t('allProfiles')}</button>
       </div>
+      ${state.exportScope === 'site' ? linkedSummaryHTML() : ''}
     </div>
     <div>
       <div class="field-label">${t('format')}</div>
@@ -814,6 +834,78 @@ function exportSheetHTML() {
     </div>
   `,
   );
+}
+
+/** One line under the export scope: "+ x.ai · 12" with an edit button. */
+function linkedSummaryHTML() {
+  const names = state.linkedDomains.length ? state.linkedDomains.join(', ') : t('linkedNone');
+  return `
+    <button type="button" class="linked-line" data-open-linked>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+      <span class="linked-line-text">${escHtml(names)}</span>
+      ${state.linkedDomains.length ? `<span class="tool-meta">${state.linkedCookies.length}</span>` : ''}
+      <span class="linked-line-edit">${t('edit')}</span>
+    </button>`;
+}
+
+function linkedSheetHTML() {
+  const counts = new Map();
+  state.linkedCookies.forEach((c) => {
+    const d = state.linkedDomains.find((x) => {
+      const b = String(c.domain).replace(/^\./, '');
+      return b === x || b.endsWith('.' + x);
+    });
+    if (d) counts.set(d, (counts.get(d) || 0) + 1);
+  });
+  const chips = state.linkedDomains.length
+    ? `<div class="chip-wrap">${state.linkedDomains
+        .map(
+          (d) => `
+        <span class="domain-chip">
+          ${escHtml(d)} <span class="domain-chip-count">${counts.get(d) || 0}</span>
+          <button type="button" class="domain-chip-x" data-unlink="${escAttr(d)}" aria-label="${escAttr(t('delete'))} ${escAttr(d)}">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
+        </span>`,
+        )
+        .join('')}</div>`
+    : `<div class="empty-state" style="padding:12px;flex:none"><p>${t('linkedNone')}</p></div>`;
+
+  const options = (state.allDomains || [])
+    .filter((d) => !state.linkedDomains.includes(d) && d !== currentDomain.replace(/^www\./, ''))
+    .slice(0, 200)
+    .map((d) => `<option value="${escAttr(d)}"></option>`)
+    .join('');
+
+  return sheetChrome(
+    t('linkedDomains'),
+    escHtml(currentDomain),
+    `
+    ${chips}
+    <div class="linked-add">
+      <input class="form-input" id="linkedInput" list="linkedSuggest" placeholder="${escAttr(t('linkedPlaceholder'))}" autocomplete="off" />
+      <datalist id="linkedSuggest">${options}</datalist>
+      <button type="button" class="btn-block" id="addLinkedBtn" style="flex:none;width:auto;padding:0 18px">${t('linkedAdd')}</button>
+    </div>
+    <button type="button" class="btn-block secondary" data-close>${t('done')}</button>
+  `,
+  );
+}
+
+async function addLinkedDomain() {
+  const input = document.getElementById('linkedInput');
+  const d = normalizeDomainInput(input?.value);
+  if (!d) {
+    showToast(t('linkedInvalid'), 'error');
+    return;
+  }
+  if (!state.linkedDomains.includes(d)) {
+    state.linkedDomains = [...state.linkedDomains, d];
+    await setLinkedDomains(currentDomain, state.linkedDomains);
+    await refreshCookies();
+  }
+  render();
+  showToast(t('linkedAdded', { s: d }), 'success');
 }
 
 function securitySheetHTML(stats) {
@@ -1142,6 +1234,29 @@ function bindSheetEvents() {
       render();
     });
   });
+  host.querySelectorAll('[data-open-linked]').forEach((b) => {
+    b.addEventListener('click', () => openModal('linked'));
+  });
+  host.querySelectorAll('[data-unlink]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      state.linkedDomains = state.linkedDomains.filter((d) => d !== b.dataset.unlink);
+      await setLinkedDomains(currentDomain, state.linkedDomains);
+      await refreshCookies();
+      render();
+    });
+  });
+  host.querySelector('#addLinkedBtn')?.addEventListener('click', addLinkedDomain);
+  if (state.modal === 'linked' && !state.allDomains) {
+    getAllCookieDomains().then((list) => {
+      state.allDomains = list;
+      if (state.modal === 'linked') {
+        const typed = document.getElementById('linkedInput')?.value || '';
+        render();
+        const input = document.getElementById('linkedInput');
+        if (input) input.value = typed;
+      }
+    });
+  }
   host.querySelectorAll('[data-target]').forEach((b) => {
     b.addEventListener('click', () => {
       state.importTarget = b.dataset.target === 'own' ? 'own' : 'site';
@@ -1173,6 +1288,7 @@ function bindSheetEvents() {
   host.querySelector('#confirmEditBtn')?.addEventListener('click', confirmEdit);
   host.querySelector('#fixTrackersBtn')?.addEventListener('click', cleanTrackers);
   host.querySelector('#profileNameInput')?.focus();
+  host.querySelector('#linkedInput')?.focus();
 }
 
 /* ── Actions ────────────────────────────── */
@@ -1185,7 +1301,8 @@ function getExportList() {
     });
     if (!list.length) list = state.cookies.slice();
   } else {
-    list = state.cookies.slice();
+    // This site plus its linked sign-in domains (e.g. grok.com + x.ai).
+    list = state.cookies.concat(state.linkedCookies);
   }
   return filterExportList(list, {
     includeHttpOnly: state.optHttpOnly,
@@ -1437,7 +1554,10 @@ async function confirmSaveProfile() {
     name,
     domain: currentDomain,
     savedAt: new Date().toISOString(),
-    cookies: state.cookies.map(({ key, protected: _p, tracking, ...c }) => ({ ...c })),
+    linkedDomains: [...state.linkedDomains],
+    cookies: state.cookies
+      .concat(state.linkedCookies)
+      .map(({ key, protected: _p, tracking, ...c }) => ({ ...c })),
   };
   await setProfiles(state.profiles);
   state.activeProfileId = id;
@@ -1499,12 +1619,26 @@ async function switchProfile(id) {
   const profile = state.profiles[id];
   if (!profile) return;
 
-  // Clear current unprotected cookies, then apply profile
+  // Cookies on the profile's linked sign-in domains go back to their own
+  // domain; the rest are applied to this tab as before.
+  const linked = profile.linkedDomains || [];
+  const isLinked = (c) => {
+    const b = String(c.domain || '').replace(/^\./, '');
+    return !!b && linked.some((d) => b === d || b.endsWith('.' + d));
+  };
+  const all = profile.cookies || [];
+
+  // Clear current unprotected cookies (site + linked domains), then apply profile
   const unprotected = state.cookies.filter((c) => !c.protected);
   await removeCookies(currentUrl, unprotected);
-  const { applied, failed } = await applyCookies(currentUrl, profile.cookies || [], {
+  if (linked.length) await removeCookies(currentUrl, await getLinkedCookies(linked));
+
+  const site = await applyCookies(currentUrl, all.filter((c) => !isLinked(c)), {
     skipNames: state.protected,
   });
+  const other = await applyCookies(currentUrl, all.filter(isLinked), { ownDomain: true });
+  const applied = site.applied + other.applied;
+  const failed = site.failed + other.failed;
   state.activeProfileId = id;
   await setActiveProfileId(id);
   await refreshCookies();
